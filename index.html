@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SYMETRY — DUCK HUNT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:      #080808;
+      --surface: #111;
+      --s2:      #1a1a1a;
+      --border:  #2a2a2a;
+      --silver:  #c8c8c8;
+      --white:   #fff;
+      --dim:     #666;
+      --green:   #00ff88;
+      --red:     #ff4444;
+      --gold:    #ffd700;
+      --font-d:  'Cormorant Garamond', serif;
+      --font-m:  'Space Mono', monospace;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body { width:100%; height:100%; background:var(--bg); color:#fff; font-family:var(--font-m); overflow:hidden; }
+
+    /* ══ LOADING ══ */
+    #loading {
+      position:fixed; inset:0; background:#000;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:28px; z-index:100;
+    }
+    .load-logo { opacity:0; transform:translateY(20px); animation:logoIn 1s cubic-bezier(.22,1,.36,1) forwards; display:flex; flex-direction:column; align-items:center; gap:14px; }
+    @keyframes logoIn { to { opacity:1; transform:translateY(0); } }
+    .load-sub { font-size:.55rem; letter-spacing:.35em; color:var(--dim); text-transform:uppercase; }
+    .load-bar-wrap { width:200px; opacity:0; animation:fadeIn .5s .8s forwards; display:flex; flex-direction:column; gap:8px; align-items:center; }
+    @keyframes fadeIn { to { opacity:1; } }
+    .load-bar { width:100%; height:1px; background:#222; position:relative; overflow:hidden; }
+    .load-fill { position:absolute; left:0; top:0; height:100%; background:var(--silver); width:0%; transition:width .3s; box-shadow:0 0 8px var(--silver); }
+    .load-pct  { font-size:.6rem; letter-spacing:.2em; color:var(--dim); }
+    .load-step { font-size:.55rem; letter-spacing:.15em; color:#333; text-transform:uppercase; min-height:14px; }
+    #loading.done { animation:fadeOut .6s .3s ease forwards; }
+    @keyframes fadeOut { to { opacity:0; pointer-events:none; } }
+
+    /* ══ GAME ══ */
+    #game { display:none; flex-direction:column; height:100dvh; overflow:hidden; }
+
+    /* TOP BAR */
+    .top-bar { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--border); flex-shrink:0; z-index:10; background:var(--bg); }
+    .top-logo { display:flex; align-items:center; gap:10px; }
+    .top-logo-text { font-family:var(--font-d); font-size:1.1rem; font-weight:300; letter-spacing:.4em; text-transform:uppercase; }
+    .top-right { display:flex; align-items:center; gap:14px; }
+    .bal-wrap { display:flex; flex-direction:column; align-items:flex-end; gap:1px; }
+    .bal-label { font-size:.5rem; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; }
+    .bal-value { font-size:.95rem; font-weight:700; }
+    #snd-btn { background:none; border:1px solid var(--border); color:var(--dim); border-radius:6px; padding:5px 8px; cursor:pointer; }
+
+    /* STATS STRIP */
+    .stats-strip {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:5px 14px; border-bottom:1px solid var(--border);
+      background:var(--surface); flex-shrink:0; gap:8px;
+    }
+    .stat-item { display:flex; flex-direction:column; align-items:center; gap:1px; flex:1; }
+    .stat-label { font-size:.45rem; letter-spacing:.15em; color:var(--dim); text-transform:uppercase; }
+    .stat-value { font-size:.85rem; font-weight:700; color:var(--white); font-family:var(--font-m); }
+    .stat-value.green { color:var(--green); }
+    .stat-value.gold  { color:var(--gold); }
+    .stat-value.red   { color:var(--red); }
+
+    /* JACKPOT BADGE */
+    .jackpot-badge {
+      padding:3px 10px; border-radius:20px; font-size:.62rem; font-weight:700;
+      background:#1a1200; border:1px solid #554400; color:var(--gold);
+      letter-spacing:.05em; white-space:nowrap;
+      animation:jackpotPulse 2s ease-in-out infinite;
+    }
+    @keyframes jackpotPulse {
+      0%,100% { box-shadow:0 0 6px rgba(255,215,0,.2); }
+      50%      { box-shadow:0 0 16px rgba(255,215,0,.5); }
+    }
+
+    /* GAME CANVAS AREA */
+    .canvas-wrap {
+      flex:1; position:relative; overflow:hidden;
+      background: linear-gradient(to bottom, #0a0a1a 0%, #050510 60%, #0a0a05 100%);
+      cursor:crosshair;
+    }
+    #game-canvas { display:block; width:100%; height:100%; }
+
+    /* CROSSHAIR overlay — drawn on canvas, but needs pointer tracking */
+    .canvas-wrap.shooting { cursor:none; }
+
+    /* CONTROLS */
+    .controls {
+      flex-shrink:0; padding:10px 12px; border-top:1px solid var(--border);
+      background:var(--surface); display:flex; flex-direction:column; gap:8px;
+    }
+
+    /* Config row */
+    .config-row { display:flex; gap:6px; align-items:center; }
+    .config-label { font-size:.55rem; letter-spacing:.15em; color:var(--dim); text-transform:uppercase; white-space:nowrap; }
+    .seg-group { display:flex; background:var(--s2); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+    .seg-btn { padding:5px 10px; background:none; border:none; color:var(--dim); font-family:var(--font-m); font-size:.65rem; cursor:pointer; letter-spacing:.03em; transition:all .15s; }
+    .seg-btn.active { background:var(--border); color:#fff; }
+
+    .chip-row { display:flex; gap:5px; flex-wrap:wrap; }
+    .chip-btn { padding:5px 10px; border-radius:20px; border:1px solid var(--border); background:var(--s2); color:var(--dim); font-family:var(--font-m); font-size:.65rem; cursor:pointer; transition:all .12s; }
+    .chip-btn.active { background:#fff; color:#000; border-color:#fff; }
+    .chip-btn:active { transform:scale(.95); }
+
+    .action-row { display:flex; gap:6px; }
+    #cashout-btn {
+      flex:1; padding:12px; border-radius:10px; border:1px solid var(--border);
+      background:var(--s2); color:var(--dim);
+      font-family:var(--font-d); font-size:1rem; font-weight:600;
+      letter-spacing:.15em; cursor:pointer; transition:all .15s; text-transform:uppercase;
+    }
+    #cashout-btn.active {
+      background:#001a00; color:var(--green); border-color:#00aa44;
+    }
+    #cashout-btn.active:active { transform:scale(.97); }
+    #play-btn {
+      flex:1; padding:12px; border-radius:10px; border:none;
+      background:#fff; color:#000; font-family:var(--font-d); font-size:1rem;
+      font-weight:600; letter-spacing:.15em; cursor:pointer; transition:all .15s; text-transform:uppercase;
+    }
+    #play-btn:disabled { background:var(--border); color:var(--dim); cursor:not-allowed; }
+    #play-btn:active:not(:disabled) { transform:scale(.97); }
+
+    .status-row { display:flex; justify-content:space-between; align-items:center; min-height:14px; }
+    #status-msg { font-size:.65rem; color:var(--dim); }
+    #status-msg.win  { color:var(--green); }
+    #status-msg.loss { color:#555; }
+    #mult-display { font-size:.75rem; font-weight:700; font-family:var(--font-m); color:var(--silver); }
+
+    /* RESULT POPUP */
+    .result-popup {
+      position:fixed; top:50%; left:50%;
+      transform:translate(-50%,-50%) scale(.7); opacity:0;
+      transition:all .3s cubic-bezier(.34,1.56,.64,1);
+      z-index:200; text-align:center; pointer-events:none;
+      background:#0e0e0e; border:1px solid #333; border-radius:18px;
+      padding:28px 36px; min-width:230px;
+      box-shadow:0 0 50px rgba(255,255,255,.05);
+    }
+    .result-popup.show { opacity:1; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
+
+    /* PARTICLES */
+    .particle {
+      position:fixed; pointer-events:none; z-index:300;
+      animation:pfly var(--dur) ease-out forwards;
+    }
+    @keyframes pfly {
+      0%   { transform:translate(0,0) scale(1); opacity:1; }
+      100% { transform:translate(var(--tx),var(--ty)) scale(0); opacity:0; }
+    }
+
+    /* GOLDEN DUCK FLASH */
+    .golden-flash {
+      position:fixed; inset:0; background:rgba(255,215,0,.15);
+      pointer-events:none; z-index:100;
+      animation:goldenFlash .6s ease-out forwards;
+    }
+    @keyframes goldenFlash {
+      0%   { opacity:1; }
+      100% { opacity:0; }
+    }
+
+    /* SHOT RIPPLE */
+    .shot-ripple {
+      position:fixed; border-radius:50%;
+      width:40px; height:40px; margin:-20px;
+      border:2px solid rgba(255,255,255,.6);
+      pointer-events:none; z-index:50;
+      animation:ripple .4s ease-out forwards;
+    }
+    @keyframes ripple {
+      0%   { transform:scale(.3); opacity:1; }
+      100% { transform:scale(2.5); opacity:0; }
+    }
+
+    /* ══ HAMBURGER + DRAWER ══ */
+    #menu-btn{background:none;border:1px solid var(--border);color:var(--dim);border-radius:6px;padding:7px 8px;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;}
+    .ham-line{width:16px;height:1.5px;background:currentColor;border-radius:2px;}
+    #menu-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:500;opacity:0;pointer-events:none;transition:opacity .25s;}
+    #menu-overlay.open{opacity:1;pointer-events:all;}
+    #menu-drawer{position:fixed;top:0;right:0;bottom:0;width:280px;background:#111;border-left:1px solid var(--border);z-index:501;transform:translateX(100%);transition:transform .3s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column;overflow-y:auto;}
+    #menu-drawer.open{transform:translateX(0);}
+    .drawer-header{padding:18px 20px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+    .drawer-title{font-family:var(--font-d);font-size:1.2rem;font-weight:300;letter-spacing:.3em;color:#fff;text-transform:uppercase;}
+    #drawer-close{background:none;border:none;color:var(--dim);font-size:1.4rem;cursor:pointer;line-height:1;padding:4px 8px;}
+    #drawer-close:hover{color:#fff;}
+    .drawer-section{padding:18px 20px;border-bottom:1px solid var(--border);}
+    .drawer-label{font-size:.5rem;letter-spacing:.25em;color:var(--dim);text-transform:uppercase;margin-bottom:12px;}
+    .sound-row{display:flex;align-items:center;justify-content:space-between;}
+    .sound-text{font-size:.75rem;color:var(--silver);}
+    .toggle-switch{position:relative;width:44px;height:24px;cursor:pointer;display:inline-block;}
+    .toggle-switch input{opacity:0;width:0;height:0;position:absolute;}
+    .toggle-track{position:absolute;inset:0;background:#333;border-radius:12px;transition:background .2s;}
+    .toggle-knob{position:absolute;top:3px;left:3px;width:18px;height:18px;background:#666;border-radius:50%;transition:all .2s;}
+    .toggle-switch input:checked ~ .toggle-track{background:#fff;}
+    .toggle-switch input:checked ~ .toggle-knob{transform:translateX(20px);background:#000;}
+    .lang-grid,.currency-grid{display:flex;flex-direction:column;gap:4px;}
+    .lang-btn,.currency-btn{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--dim);font-family:var(--font-m);font-size:.72rem;transition:all .12s;text-align:left;width:100%;}
+    .lang-btn:hover,.currency-btn:hover{background:var(--s2);color:var(--silver);}
+    .lang-btn.active,.currency-btn.active{background:var(--s2);border-color:#444;color:#fff;}
+    .btn-flag{font-size:1.1rem;line-height:1;}
+    .cur-symbol{font-weight:700;color:var(--silver);min-width:20px;}
+  </style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="load-logo">
+    <img src="Symmetry_logo.png" alt="Symmetry" style="width:220px;height:60px;object-fit:contain;">
+    <div class="load-sub">Casino Games Studio</div>
+  </div>
+  <div class="load-bar-wrap">
+    <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
+    <div class="load-pct"  id="load-pct">0%</div>
+    <div class="load-step" id="load-step">Initialisation</div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game">
+
+  <div class="top-bar">
+    <div class="top-logo">
+      <img src="Symmetry_logo.png" alt="Symmetry" style="width:80px;height:22px;object-fit:contain;">
+      <span class="top-logo-text">Duck Hunt</span>
+    </div>
+    <div class="top-right">
+      <div class="bal-wrap">
+        <span class="bal-label" data-i18n="balance">Balance</span>
+        <span class="bal-value" id="bal">1 000 $</span>
+      </div>
+      <button id="menu-btn" onclick="openMenu()">
+        <div class="ham-line"></div>
+        <div class="ham-line"></div>
+        <div class="ham-line"></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-strip">
+    <div class="stat-item">
+      <div class="stat-label" data-i18n="ducks">Canards</div>
+      <div class="stat-value green" id="ducks-val">0</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label" data-i18n="mines">Mines</div>
+      <div class="stat-value red" id="mines-left">—</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label" data-i18n="mult">Mult</div>
+      <div class="stat-value" id="mult-val">—</div>
+    </div>
+    <div class="jackpot-badge" id="jackpot-badge">🎯 JP: 0$</div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap" id="canvas-wrap">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <div class="config-row">
+      <span class="config-label" data-i18n="mode">Mode</span>
+      <div class="seg-group">
+        <button class="seg-btn active" onclick="setConfig('easy')">Easy</button>
+        <button class="seg-btn"        onclick="setConfig('medium')">Med</button>
+        <button class="seg-btn"        onclick="setConfig('hard')">Hard</button>
+      </div>
+    </div>
+    <div class="chip-row" id="chip-row"></div>
+    <div class="action-row">
+      <button id="cashout-btn" onclick="cashout()" data-i18n-cashout>Encaisser</button>
+      <button id="play-btn" onclick="startRound()" data-i18n="play">JOUER</button>
+    </div>
+    <div class="status-row">
+      <div id="status-msg" data-i18n="chooseBet">Choisissez une mise et tirez !</div>
+      <div id="mult-display"></div>
+    </div>
+  </div>
+
+</div>
+
+<div id="menu-overlay" onclick="closeMenu()"></div>
+<div id="menu-drawer">
+  <div class="drawer-header">
+    <span class="drawer-title" data-i18n="menu">Menu</span>
+    <button id="drawer-close" onclick="closeMenu()">&#x2715;</button>
+  </div>
+  <div class="drawer-section">
+    <div class="drawer-label" data-i18n="sound">Son</div>
+    <div class="sound-row">
+      <span class="sound-text" id="sound-label">Off</span>
+      <label class="toggle-switch">
+        <input type="checkbox" id="sound-toggle" onchange="onSoundToggle(this.checked)">
+        <div class="toggle-track"></div>
+        <div class="toggle-knob"></div>
+      </label>
+    </div>
+  </div>
+  <div class="drawer-section">
+    <div class="drawer-label" data-i18n="language">Langue</div>
+    <div class="lang-grid" id="lang-grid"></div>
+  </div>
+  <div class="drawer-section">
+    <div class="drawer-label" data-i18n="currency">Devise</div>
+    <div class="currency-grid" id="currency-grid"></div>
+  </div>
+</div>
+
+<script src="duck-config.js"></script>
+<script src="duck-bets.js"></script>
+<script src="duck-math.js"></script>
+<script>
+const DM   = window.DuckMath;
+const CFG  = window.DuckConfig;
+const BETS = window.DuckBets;
+
+// ═══════════════════════════════════
+// STATE
+// ═══════════════════════════════════
+let balance      = parseFloat(localStorage.getItem('symetry_duck_balance') || '1000');
+let jackpotPool  = parseFloat(localStorage.getItem('symetry_duck_jackpot') || '0');
+let chipValue    = BETS.chipsFor('USD')[0];
+let configKey    = 'easy';
+let gameRunning  = false;
+let soundEnabled = false;   // off by default
+let currentLang     = localStorage.getItem('symetry_lang')     || 'fr';
+let currentCurrency = localStorage.getItem('symetry_currency') || 'USD';
+
+function t(key) { return (CFG.i18n[currentLang] || CFG.i18n.fr)[key] || key; }
+function getCurrency() { return CFG.currencies.find(c => c.code === currentCurrency) || CFG.currencies[0]; }
+function formatAmount(n) { return n.toLocaleString('fr-FR', {maximumFractionDigits:0}) + '\u00a0' + getCurrency().symbol; }
+
+// ─── I18N ───────────────────────────────────────────────
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.getElementById('sound-label').textContent = soundEnabled ? t('soundOn') : t('soundOff');
+  const msg = document.getElementById('status-msg');
+  if (!msg.classList.contains('win') && !msg.classList.contains('loss')) msg.textContent = t('chooseBet');
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === currentLang));
+  document.querySelectorAll('.currency-btn').forEach(b => b.classList.toggle('active', b.dataset.currency === currentCurrency));
+  updateBalanceUI();
+  // Cashout btn (not data-i18n since it's dynamic)
+  const cb = document.getElementById('cashout-btn');
+  if (cb && !gameRunning) cb.textContent = t('cashout');
+}
+
+// ─── MENU ───────────────────────────────────────────────
+function buildMenu() {
+  const langGrid = document.getElementById('lang-grid');
+  CFG.languages.forEach(lang => {
+    const btn = document.createElement('button');
+    btn.className = 'lang-btn' + (lang.code === currentLang ? ' active' : '');
+    btn.dataset.lang = lang.code;
+    btn.innerHTML = `<span class="btn-flag">${lang.flag}</span><span>${lang.label}</span>`;
+    btn.onclick = () => { currentLang = lang.code; localStorage.setItem('symetry_lang', lang.code); applyTranslations(); };
+    langGrid.appendChild(btn);
+  });
+  const curGrid = document.getElementById('currency-grid');
+  CFG.currencies.forEach(cur => {
+    const btn = document.createElement('button');
+    btn.className = 'currency-btn' + (cur.code === currentCurrency ? ' active' : '');
+    btn.dataset.currency = cur.code;
+    btn.innerHTML = `<span class="btn-flag">${cur.flag}</span><span class="cur-symbol">${cur.symbol}</span><span>${cur.name}</span>`;
+    btn.onclick = () => { currentCurrency = cur.code; localStorage.setItem('symetry_currency', cur.code); buildChips(); applyTranslations(); };
+    curGrid.appendChild(btn);
+  });
+}
+function openMenu()  { document.getElementById('menu-overlay').classList.add('open'); document.getElementById('menu-drawer').classList.add('open'); }
+function closeMenu() { document.getElementById('menu-overlay').classList.remove('open'); document.getElementById('menu-drawer').classList.remove('open'); }
+
+// ─── CHIPS ──────────────────────────────────────────────
+function buildChips() {
+  const row = document.getElementById('chip-row');
+  row.innerHTML = '';
+  const cur = getCurrency();
+  const chips = BETS.chipsWithLabel(cur.code, cur.symbol);
+  chips.forEach((chip, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'chip-btn' + (i === 0 ? ' active' : '');
+    btn.dataset.v = chip.converted;
+    btn.textContent = chip.label;
+    btn.onclick = () => selectChip(chip.converted);
+    row.appendChild(btn);
+  });
+  chipValue = chips[0].converted;
+}
+
+// Round state
+let board        = [];     // 25 cells: 'duck'|'mine'|'golden'|'revealed_duck'|'revealed_mine'
+let ducksHit     = 0;
+let currentMult  = 0;
+let roundStake   = 0;
+let roundSeed    = '';
+
+// Canvas
+const canvas  = document.getElementById('game-canvas');
+const ctx     = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+
+// Ducks (animated entities)
+let ducks = [];   // { id, type, x, y, vx, vy, pattern, phase, size, hit, hitTime, angle }
+let crosshairX = -100, crosshairY = -100;
+let animFrame  = null;
+let lastTime   = 0;
+
+function saveBalance() {
+  localStorage.setItem('symetry_duck_balance', balance.toFixed(2));
+  localStorage.setItem('symetry_duck_jackpot', jackpotPool.toFixed(2));
+}
+function updateBalanceUI() {
+  document.getElementById('bal').textContent = formatAmount(balance);
+  document.getElementById('jackpot-badge').textContent = '🎯 JP: ' + formatAmount(jackpotPool);
+}
+
+// ═══════════════════════════════════
+// CANVAS
+// ═══════════════════════════════════
+function initCanvas() {
+  dpr = window.devicePixelRatio || 1;
+  const wrap = document.getElementById('canvas-wrap');
+  W = wrap.offsetWidth;
+  H = wrap.offsetHeight;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// ═══════════════════════════════════
+// DUCK ENTITIES
+// ═══════════════════════════════════
+function spawnDucks() {
+  ducks = [];
+  const cfg = DM.CONFIGS[configKey];
+  const total = cfg.bushes; // 25 ducks spawned
+
+  for (let i = 0; i < total; i++) {
+    const type    = board[i]; // 'duck', 'mine', 'golden'
+    const pattern = DM.randomPattern();
+    const speedRange = DM.DUCK_SPEEDS[type === 'golden' ? 'golden' : type === 'mine' ? 'mine' : 'duck'];
+    const speed   = speedRange.min + Math.random() * (speedRange.max - speedRange.min);
+    const angle   = Math.random() * Math.PI * 2;
+    const size    = type === 'golden' ? 38 : type === 'mine' ? 28 : 30 + Math.random() * 8;
+
+    ducks.push({
+      id:       i,
+      type,
+      x:        Math.random() * W,
+      y:        (0.1 + Math.random() * 0.8) * H,
+      vx:       Math.cos(angle) * speed,
+      vy:       Math.sin(angle) * speed * 0.4,
+      pattern,
+      phase:    Math.random() * Math.PI * 2,
+      size,
+      hit:      false,
+      hitTime:  0,
+      opacity:  1,
+      wingPhase:Math.random() * Math.PI * 2,
+    });
+  }
+}
+
+function updateDucks(dt) {
+  const now = performance.now();
+  ducks.forEach(d => {
+    if (d.hit) {
+      d.hitTime += dt;
+      d.opacity = Math.max(0, 1 - d.hitTime / 600);
+      d.y += 120 * dt / 1000; // fall
+      return;
+    }
+
+    d.phase     += dt / 1000;
+    d.wingPhase += dt / 800;
+
+    switch(d.pattern) {
+      case 'linear':
+        d.x += d.vx * dt / 1000;
+        d.y += d.vy * dt / 1000;
+        break;
+      case 'zigzag':
+        d.x += d.vx * dt / 1000;
+        d.y += Math.sin(d.phase * 2.5) * 60 * dt / 1000;
+        break;
+      case 'circle':
+        d.x += Math.cos(d.phase) * Math.abs(d.vx) * dt / 1000;
+        d.y += Math.sin(d.phase * 0.7) * Math.abs(d.vx) * 0.5 * dt / 1000;
+        break;
+      case 'dive':
+        d.x += d.vx * dt / 1000;
+        d.y += Math.sin(d.phase * 1.5) * 80 * dt / 1000;
+        break;
+      case 'sneaky':
+        const burstSpeed = (Math.sin(d.phase * 3) > 0.8) ? 4 : 1;
+        d.x += d.vx * burstSpeed * dt / 1000;
+        d.y += d.vy * dt / 1000;
+        break;
+    }
+
+    // Bounce off edges
+    if (d.x < 0)  { d.x = 0;  d.vx = Math.abs(d.vx); }
+    if (d.x > W)  { d.x = W;  d.vx = -Math.abs(d.vx); }
+    if (d.y < H * 0.05) { d.y = H * 0.05; d.vy = Math.abs(d.vy); }
+    if (d.y > H * 0.88) { d.y = H * 0.88; d.vy = -Math.abs(d.vy); }
+  });
+
+  // Remove fully faded hit ducks
+  ducks = ducks.filter(d => !d.hit || d.opacity > 0);
+}
+
+function drawDuck(d) {
+  ctx.save();
+  ctx.globalAlpha = d.opacity;
+  ctx.translate(d.x, d.y);
+
+  // Flip based on direction
+  if (d.vx < 0) ctx.scale(-1, 1);
+
+  const s = d.size;
+  const wing = Math.sin(d.wingPhase) * 0.3;
+
+  if (d.type === 'mine') {
+    // Mine duck — dark with red eyes
+    drawDuckShape(ctx, s, '#cc2200', '#880000', '#ff4444', wing);
+    // Mine symbol
+    ctx.fillStyle = '#ff6666';
+    ctx.font = `bold ${s * 0.5}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('💣', 0, 0);
+  } else if (d.type === 'golden') {
+    // Golden duck — shimmering
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 1.5);
+    glow.addColorStop(0, 'rgba(255,215,0,0.3)');
+    glow.addColorStop(1, 'rgba(255,215,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    drawDuckShape(ctx, s, '#ffd700', '#cc9900', '#fff', wing);
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${s * 0.45}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⭐', 0, -s * 0.1);
+  } else {
+    // Normal duck
+    drawDuckShape(ctx, s, '#228822', '#155015', '#ffff00', wing);
+  }
+
+  ctx.restore();
+}
+
+function drawDuckShape(ctx, s, bodyColor, darkColor, eyeColor, wing) {
+  // Wing (back)
+  ctx.save();
+  ctx.rotate(-0.3 + wing);
+  ctx.fillStyle = darkColor;
+  ctx.beginPath();
+  ctx.ellipse(-s*0.1, -s*0.1, s*0.55, s*0.25, 0.3, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+
+  // Body
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.ellipse(0, s*0.05, s*0.42, s*0.28, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // Head
+  ctx.beginPath();
+  ctx.arc(s*0.3, -s*0.15, s*0.2, 0, Math.PI*2);
+  ctx.fill();
+
+  // Bill
+  ctx.fillStyle = '#ffaa00';
+  ctx.beginPath();
+  ctx.ellipse(s*0.52, -s*0.12, s*0.14, s*0.07, 0.2, 0, Math.PI*2);
+  ctx.fill();
+
+  // Eye
+  ctx.fillStyle = eyeColor;
+  ctx.beginPath();
+  ctx.arc(s*0.35, -s*0.2, s*0.06, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(s*0.36, -s*0.2, s*0.03, 0, Math.PI*2);
+  ctx.fill();
+
+  // Wing (front)
+  ctx.save();
+  ctx.rotate(0.2 - wing * 0.5);
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.ellipse(s*0.05, 0, s*0.35, s*0.18, -0.2, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBackground() {
+  // Gradient sky
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0a0a1a');
+  grad.addColorStop(0.6, '#080810');
+  grad.addColorStop(1, '#050808');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  for (let i = 0; i < 40; i++) {
+    // Deterministic stars
+    const sx = (Math.sin(i * 127.1) * 0.5 + 0.5) * W;
+    const sy = (Math.sin(i * 311.7) * 0.5 + 0.5) * H * 0.7;
+    const sr = (Math.sin(i * 53.3) * 0.5 + 0.5) * 1.5 + 0.3;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Ground
+  const gGrad = ctx.createLinearGradient(0, H * 0.88, 0, H);
+  gGrad.addColorStop(0, '#0a150a');
+  gGrad.addColorStop(1, '#050b05');
+  ctx.fillStyle = gGrad;
+  ctx.fillRect(0, H * 0.88, W, H * 0.12);
+
+  // Bushes silhouettes
+  ctx.fillStyle = '#0a1a0a';
+  for (let i = 0; i < 8; i++) {
+    const bx = (i / 7) * W;
+    const bh = 20 + Math.sin(i * 1.7) * 10;
+    ctx.beginPath();
+    ctx.arc(bx, H * 0.9, bh, 0, Math.PI);
+    ctx.fill();
+  }
+}
+
+function drawCrosshair() {
+  if (!gameRunning || crosshairX < 0) return;
+  const x = crosshairX, y = crosshairY;
+  const r = 22;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.5;
+
+  // Outer circle
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.stroke();
+
+  // Cross lines
+  ctx.beginPath();
+  ctx.moveTo(x - r - 8, y); ctx.lineTo(x - r + 5, y);
+  ctx.moveTo(x + r - 5, y); ctx.lineTo(x + r + 8, y);
+  ctx.moveTo(x, y - r - 8); ctx.lineTo(x, y - r + 5);
+  ctx.moveTo(x, y + r - 5); ctx.lineTo(x, y + r + 8);
+  ctx.stroke();
+
+  // Center dot
+  ctx.fillStyle = 'rgba(255,100,100,0.9)';
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMultLabel() {
+  if (!gameRunning || ducksHit === 0) return;
+  const mult = DM.getMultiplier(configKey, ducksHit);
+  const win  = parseFloat((roundStake * mult).toFixed(2));
+
+  ctx.save();
+  ctx.font = `700 14px 'Space Mono', monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(0,255,136,0.9)';
+  ctx.fillText(`×${mult.toFixed(2)}  →  ${win.toFixed(0)}$`, W/2, 8);
+  ctx.restore();
+}
+
+function gameLoop(ts) {
+  const dt = Math.min(ts - lastTime, 100);
+  lastTime = ts;
+
+  updateDucks(dt);
+
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+  ducks.forEach(drawDuck);
+  drawMultLabel();
+  drawCrosshair();
+
+  animFrame = requestAnimationFrame(gameLoop);
+}
+
+// ═══════════════════════════════════
+// INPUT
+// ═══════════════════════════════════
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX || e.touches?.[0]?.clientX || 0) - rect.left;
+  const cy = (e.clientY || e.touches?.[0]?.clientY || 0) - rect.top;
+  return { x: cx * (W / rect.width), y: cy * (H / rect.height) };
+}
+
+canvas.addEventListener('mousemove', e => {
+  const pos = getCanvasPos(e);
+  crosshairX = pos.x; crosshairY = pos.y;
+});
+canvas.addEventListener('mouseleave', () => { crosshairX = -100; });
+
+canvas.addEventListener('click', e => {
+  if (!gameRunning) return;
+  const pos = getCanvasPos(e);
+  handleShot(pos.x, pos.y, e.clientX, e.clientY);
+});
+
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (!gameRunning) return;
+  const pos = getCanvasPos(e);
+  crosshairX = pos.x; crosshairY = pos.y;
+  handleShot(pos.x, pos.y, e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+
+function handleShot(cx, cy, screenX, screenY) {
+  playShootSound();
+  spawnShotRipple(screenX, screenY);
+
+  // Check hit on any non-hit duck
+  const hitRadius = 35;
+  let closest = null, closestDist = hitRadius;
+
+  ducks.forEach(d => {
+    if (d.hit) return;
+    const dist = Math.sqrt((d.x - cx)**2 + (d.y - cy)**2);
+    if (dist < closestDist) { closestDist = dist; closest = d; }
+  });
+
+  if (!closest) {
+    // Miss
+    playMissSound();
+    return;
+  }
+
+  closest.hit = true;
+  closest.hitTime = 0;
+
+  if (closest.type === 'mine') {
+    // BUST
+    playExplosionSound();
+    spawnParticles(false, screenX, screenY);
+    endRound(false);
+  } else {
+    // Duck or Golden
+    ducksHit++;
+    currentMult = DM.getMultiplier(configKey, ducksHit);
+    updateStatsUI();
+
+    if (closest.type === 'golden') {
+      triggerGoldenDuck(screenX, screenY);
+    } else {
+      playHitSound();
+      spawnParticles(true, screenX, screenY);
+    }
+
+    // All ducks cleared = auto cashout
+    const remaining = ducks.filter(d => !d.hit && d.type !== 'mine');
+    if (remaining.length === 0) endRound(true);
+  }
+}
+
+function triggerGoldenDuck(screenX, screenY) {
+  playGoldenSound();
+  spawnParticles('golden', screenX, screenY);
+
+  // Golden flash
+  const flash = document.createElement('div');
+  flash.className = 'golden-flash';
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 700);
+
+  // Golden duck: win jackpot pool
+  const jackpotWin = jackpotPool;
+  jackpotPool = 0;
+  balance = parseFloat((balance + jackpotWin).toFixed(2));
+  saveBalance();
+  updateBalanceUI();
+  setStatus(`${t('golden')} +${formatAmount(jackpotWin)} ${t('jackpot')}!`, 'win');
+}
+
+// ═══════════════════════════════════
+// GAME FLOW
+// ═══════════════════════════════════
+function startRound() {
+  if (gameRunning) return;
+  if (chipValue > balance) { setStatus(t('insufficient'), 'loss'); return; }
+
+  roundStake   = chipValue;
+  balance     -= chipValue;
+  // Jackpot contribution
+  jackpotPool  = parseFloat((jackpotPool + chipValue * DM.JACKPOT_CONTRIBUTION).toFixed(2));
+  saveBalance();
+  updateBalanceUI();
+
+  ducksHit     = 0;
+  currentMult  = 0;
+  roundSeed    = DM.newSeed();
+  board        = DM.generateBoard(configKey, roundSeed);
+  gameRunning  = true;
+
+  document.getElementById('play-btn').disabled   = true;
+  document.getElementById('cashout-btn').className = 'active';
+  document.getElementById('canvas-wrap').classList.add('shooting');
+  updateStatsUI();
+  setStatus(t('shoot'), '');
+
+  spawnDucks();
+
+  if (!animFrame) {
+    lastTime   = performance.now();
+    animFrame  = requestAnimationFrame(gameLoop);
+  }
+}
+
+function endRound(won) {
+  gameRunning = false;
+  document.getElementById('canvas-wrap').classList.remove('shooting');
+
+  let payout = 0;
+  if (won && ducksHit > 0) {
+    payout = parseFloat((roundStake * currentMult).toFixed(2));
+  }
+
+  balance = parseFloat((balance + payout).toFixed(2));
+  saveBalance();
+  updateBalanceUI();
+
+  const profit = payout - roundStake;
+  if (won && ducksHit > 0) {
+    setStatus(`×${currentMult.toFixed(2)} — +${formatAmount(profit)}`, 'win');
+  } else if (!won) {
+    setStatus(t('mine'), 'loss');
+  } else {
+    setStatus(t('noDuck'), 'loss');
+  }
+
+  document.getElementById('cashout-btn').className = '';
+  document.getElementById('play-btn').disabled     = false;
+
+  showResultPopup(won, ducksHit, currentMult, payout, roundStake);
+  if (won && payout > roundStake) spawnParticles(true, window.innerWidth/2, window.innerHeight/2);
+}
+
+function cashout() {
+  if (!gameRunning || ducksHit === 0) return;
+  endRound(true);
+}
+
+function updateStatsUI() {
+  const cfg = DM.CONFIGS[configKey];
+  document.getElementById('ducks-val').textContent   = ducksHit;
+  document.getElementById('mines-left').textContent  = cfg.mines;
+  document.getElementById('mult-val').textContent    = ducksHit > 0 ? '×' + currentMult.toFixed(2) : '—';
+  document.getElementById('mult-display').textContent= ducksHit > 0
+    ? formatAmount(roundStake) + ' → ' + formatAmount(roundStake * currentMult)
+    : '';
+  const cb = document.getElementById('cashout-btn');
+  if (gameRunning && ducksHit > 0) {
+    cb.className   = 'active';
+    cb.textContent = t('cashout') + ' ' + formatAmount(roundStake * currentMult);
+  } else {
+    cb.className   = '';
+    cb.textContent = t('cashout');
+  }
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('status-msg');
+  el.textContent = msg;
+  el.className   = cls || '';
+}
+
+function setConfig(key) {
+  configKey = key;
+  document.querySelectorAll('.seg-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['easy','medium','hard'][i] === key);
+  });
+}
+
+function selectChip(v) {
+  chipValue = v;
+  document.querySelectorAll('.chip-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.v) === v));
+}
+
+// ═══════════════════════════════════
+// RESULT POPUP
+// ═══════════════════════════════════
+function showResultPopup(won, ducks, mult, payout, stake) {
+  const ex = document.getElementById('result-popup');
+  if (ex) ex.remove();
+  const popup = document.createElement('div');
+  popup.id = 'result-popup';
+  popup.className = 'result-popup';
+  const profit = payout - stake;
+  popup.innerHTML = `
+    <div style="font-size:.55rem;letter-spacing:.35em;color:#555;text-transform:uppercase;margin-bottom:8px;">
+      ${won && ducks > 0 ? '✦ ' + ducks + ' ' + (ducks > 1 ? t('duck_many') : t('duck_one')) : '✦ ' + t('lost')}
+    </div>
+    <div style="font-family:'Cormorant Garamond',serif;font-size:2.8rem;font-weight:600;line-height:1;margin-bottom:6px;color:${won && ducks > 0 ? '#00ff88' : '#555'};">
+      ${profit > 0 ? '+' : ''}${formatAmount(profit)}
+    </div>
+    <div style="font-size:.7rem;color:#555;margin-bottom:12px;letter-spacing:.05em;">
+      ${won && ducks > 0 ? '×' + mult.toFixed(2) + ' — ' + formatAmount(payout) : t('stakeLost')}
+    </div>
+    <button onclick="closePopup()" style="padding:8px 20px;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:#fff;font-family:'Space Mono',monospace;font-size:.7rem;cursor:pointer;letter-spacing:.05em;">
+      ${t('continue')}
+    </button>
+  `;
+  document.body.appendChild(popup);
+  requestAnimationFrame(() => requestAnimationFrame(() => popup.classList.add('show')));
+  setTimeout(closePopup, 4000);
+}
+
+function closePopup() {
+  const p = document.getElementById('result-popup');
+  if (!p) return;
+  p.style.transition = 'opacity .3s, transform .3s';
+  p.style.opacity = '0';
+  p.style.transform = 'translate(-50%,-50%) scale(.9)';
+  setTimeout(() => p.remove(), 350);
+}
+
+// ═══════════════════════════════════
+// PARTICLES + RIPPLE
+// ═══════════════════════════════════
+function spawnParticles(type, cx, cy) {
+  const configs = {
+    true:    { count:20, colors:['#00ff88','#fff','#00cc66'], shape:'circle' },
+    false:   { count:14, colors:['#ff4444','#882200','#ff8800'], shape:'circle' },
+    golden:  { count:35, colors:['#ffd700','#fff','#ffaa00','#ffe066'], shape:'star' },
+  };
+  const c = configs[type] || configs[true];
+  for (let i = 0; i < c.count; i++) {
+    const el   = document.createElement('div');
+    const sz   = 3 + Math.random() * 7;
+    const ang  = Math.random() * Math.PI * 2;
+    const dist = 50 + Math.random() * 180;
+    const dur  = (.4 + Math.random() * .7).toFixed(2);
+    el.className = 'particle';
+    el.style.cssText = `
+      width:${sz}px; height:${sz}px;
+      border-radius:${c.shape === 'star' ? '2px' : '50%'};
+      background:${c.colors[Math.floor(Math.random()*c.colors.length)]};
+      left:${cx}px; top:${cy}px;
+      --tx:${(Math.cos(ang)*dist).toFixed(0)}px;
+      --ty:${(Math.sin(ang)*dist).toFixed(0)}px;
+      --dur:${dur}s;
+    `;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), parseFloat(dur)*1000+100);
+  }
+}
+
+function spawnShotRipple(x, y) {
+  const el = document.createElement('div');
+  el.className = 'shot-ripple';
+  el.style.left = x + 'px';
+  el.style.top  = y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 450);
+}
+
+// ═══════════════════════════════════
+// AUDIO
+// ═══════════════════════════════════
+let audioCtx = null, musicPlaying = false, musicScheduler = null, musicNodes = [];
+const NOTE = n => 440 * Math.pow(2, n/12);
+
+// D – A – Bm – G (same family as other Symetry games, slightly faster)
+const chords = [
+  [NOTE(-10),NOTE(-5),NOTE(-2),NOTE(2)],
+  [NOTE(-12),NOTE(-7),NOTE(-3),NOTE(0)],
+  [NOTE(-10),NOTE(-5),NOTE(-1),NOTE(2)],
+  [NOTE(-15),NOTE(-10),NOTE(-6),NOTE(-2)],
+];
+const bass = [NOTE(-22),NOTE(-27),NOTE(-22),NOTE(-27)];
+const CDUR = 2.2;
+
+function getACtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  return audioCtx;
+}
+function makePad(c,f,t,d,v) {
+  const o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();
+  o.type='triangle'; o.frequency.value=f; o.detune.value=(Math.random()-.5)*8;
+  fl.type='lowpass'; fl.frequency.value=800; fl.Q.value=1.2;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.2);
+  g.gain.setValueAtTime(v,t+d-.2); g.gain.linearRampToValueAtTime(0,t+d);
+  o.connect(fl); fl.connect(g); g.connect(c.destination);
+  o.start(t); o.stop(t+d+.1); musicNodes.push(o,g,fl);
+}
+function makeBass(c,f,t,d) {
+  const o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();
+  o.type='sawtooth'; o.frequency.value=f; fl.type='lowpass'; fl.frequency.value=300;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.1,t+.04);
+  g.gain.setValueAtTime(.1,t+d*.5); g.gain.linearRampToValueAtTime(0,t+d*.8);
+  o.connect(fl); fl.connect(g); g.connect(c.destination);
+  o.start(t); o.stop(t+d+.1); musicNodes.push(o,g,fl);
+}
+function makeHH(c,t,v) {
+  const buf=c.createBuffer(1,c.sampleRate*.04,c.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();
+  s.buffer=buf; f.type='highpass'; f.frequency.value=7000; g.gain.value=v;
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
+  musicNodes.push(s,g,f);
+}
+function scheduleMusic() {
+  if (!musicPlaying) return;
+  const c=getACtx(),loop=chords.length*CDUR,t=c.currentTime+.05;
+  const beat=CDUR/2;
+  chords.forEach((ch,ci) => {
+    const cs=t+ci*CDUR;
+    ch.forEach(f=>makePad(c,f,cs,CDUR+.1,.026));
+    makeBass(c,bass[ci],cs,beat*.9);
+    makeHH(c,cs,.018); makeHH(c,cs+beat,.01);
+  });
+  musicScheduler=setTimeout(scheduleMusic,(loop-.2)*1000);
+}
+function startMusic() {
+  if(musicPlaying||!soundEnabled) return;
+  if(audioCtx) audioCtx.resume();
+  musicPlaying=true; scheduleMusic();
+}
+function stopMusic() {
+  musicPlaying=false;
+  if(musicScheduler){clearTimeout(musicScheduler);musicScheduler=null;}
+  musicNodes=[];
+  if(audioCtx) audioCtx.suspend();
+}
+function playShootSound() {
+  if(!soundEnabled) return;
+  try {
+    const c=getACtx();
+    const buf=c.createBuffer(1,c.sampleRate*.08,c.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2)*.5;
+    const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();
+    s.buffer=buf; f.type='highpass'; f.frequency.value=1000; g.gain.value=.3;
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+  } catch(e){}
+}
+function playHitSound() {
+  if(!soundEnabled) return;
+  try {
+    const c=getACtx();
+    [440,554].forEach((f,i)=>{
+      const o=c.createOscillator(),g=c.createGain();
+      o.type='triangle'; o.frequency.value=f;
+      g.gain.setValueAtTime(0,c.currentTime+i*.05);
+      g.gain.linearRampToValueAtTime(.1,c.currentTime+i*.05+.04);
+      g.gain.exponentialRampToValueAtTime(.001,c.currentTime+i*.05+.3);
+      o.connect(g); g.connect(c.destination);
+      o.start(c.currentTime+i*.05); o.stop(c.currentTime+i*.05+.35);
+    });
+  } catch(e){}
+}
+function playMissSound() {
+  if(!soundEnabled) return;
+  try {
+    const c=getACtx(),o=c.createOscillator(),g=c.createGain();
+    o.type='sine'; o.frequency.value=200;
+    g.gain.setValueAtTime(.04,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.2);
+    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+.2);
+  } catch(e){}
+}
+function playExplosionSound() {
+  if(!soundEnabled) return;
+  try {
+    const c=getACtx(),buf=c.createBuffer(1,c.sampleRate*.4,c.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.5)*.6;
+    const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();
+    s.buffer=buf; f.type='lowpass'; f.frequency.value=500; g.gain.value=.4;
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+  } catch(e){}
+}
+function playGoldenSound() {
+  if(!soundEnabled) return;
+  try {
+    const c=getACtx();
+    [523,659,784,1047,1318].forEach((f,i)=>{
+      const o=c.createOscillator(),g=c.createGain();
+      o.type='sine'; o.frequency.value=f;
+      g.gain.setValueAtTime(0,c.currentTime+i*.09);
+      g.gain.linearRampToValueAtTime(.12,c.currentTime+i*.09+.05);
+      g.gain.exponentialRampToValueAtTime(.001,c.currentTime+i*.09+.6);
+      o.connect(g); g.connect(c.destination);
+      o.start(c.currentTime+i*.09); o.stop(c.currentTime+i*.09+.7);
+    });
+  } catch(e){}
+}
+function onSoundToggle(enabled) {
+  soundEnabled = enabled;
+  document.getElementById('sound-label').textContent = soundEnabled ? t('soundOn') : t('soundOff');
+  if (!soundEnabled) stopMusic(); else startMusic();
+}
+// Sound off by default
+
+// ═══════════════════════════════════
+// LOADING
+// ═══════════════════════════════════
+const loadSteps = [
+  [25,'Chargement des assets'],
+  [55,'Calcul des multiplicateurs'],
+  [80,'Initialisation du terrain'],
+  [100,'Prêt'],
+];
+let li = 0;
+function advLoad() {
+  if (li >= loadSteps.length) return;
+  const [p,s] = loadSteps[li++];
+  document.getElementById('load-fill').style.width = p+'%';
+  document.getElementById('load-pct').textContent  = p+'%';
+  document.getElementById('load-step').textContent = s;
+  if (li < loadSteps.length) setTimeout(advLoad, 280 + Math.random()*180);
+  else setTimeout(beginGame, 500);
+}
+setTimeout(advLoad, 900);
+
+function beginGame() {
+  document.getElementById('loading').classList.add('done');
+  setTimeout(() => document.getElementById('loading').style.display='none', 900);
+  document.getElementById('game').style.display = 'flex';
+  buildMenu();
+  buildChips();
+  setTimeout(() => {
+    initCanvas();
+    updateBalanceUI();
+    applyTranslations();
+    lastTime  = performance.now();
+    animFrame = requestAnimationFrame(gameLoop);
+    window.addEventListener('resize', () => {
+      clearTimeout(window._rt);
+      window._rt = setTimeout(() => { initCanvas(); }, 200);
+    });
+  }, 100);
+}
+</script>
+</body>
+</html>
